@@ -366,11 +366,21 @@ Apply migration `6a4d8c2e1f90` with `make migrate` before using these routes.
 
 ## PDF de reportes con LocalStack
 
-En la primera descarga de un reporte aprobado, la API genera el PDF, lo guarda
-como `reports/v2/<id>.pdf` en un bucket privado y responde con el archivo. Las
-descargas posteriores vuelven a comprobar el permiso y leen el PDF guardado.
-La versión en la ruta permite regenerar el PDF con un diseño nuevo y conservar
-las copias anteriores en el bucket.
+Al aprobar un reporte, se fija en PostgreSQL una copia de los datos que
+aparecerán en el PDF. En la primera descarga autorizada, la API genera el
+archivo con un QR único, lo guarda en el bucket privado y registra la huella
+SHA-256 de los bytes finales. Las descargas posteriores comprueban el permiso
+y entregan la copia emitida. Para reportes aprobados antes de esta función,
+la primera descarga fija los datos disponibles en ese momento.
+
+El QR abre `/verify/reports/<código>`. La página pública muestra el número,
+versión, fecha de emisión y vigencia. El verificador general en `/verify/reports` permite seleccionar un PDF sin
+necesitar su código. El navegador calcula el SHA-256 y envía solo la huella
+para buscar la emisión. La página del QR también permite comparar el archivo
+con esa emisión. Configura
+`REPORT_VERIFICATION_BASE_URL` con la URL pública HTTPS de la API antes de
+emitir informes para terceros. El valor local permite verificar desde el
+mismo equipo.
 
     make docker-up-localstack
 

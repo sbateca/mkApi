@@ -21,6 +21,7 @@ from domain.util.constants import (
     ActionDecisionCode,
     ReportStatus,
 )
+from infrastructure.output.pdf.report_pdf_snapshot import snapshot_report
 from infrastructure.output.postgresql.adapter.report_test_persistence_adapter import (
     ReportTestPersistenceAdapter,
 )
@@ -29,6 +30,9 @@ from infrastructure.output.postgresql.entity.report_entity import (
     REPORT_SAMPLE_INDEX,
     ReportEntity,
     report_tests,
+)
+from infrastructure.output.postgresql.entity.report_issue_entity import (
+    ReportIssueEntity,
 )
 from infrastructure.output.postgresql.entity.sample_entity import SampleEntity
 from infrastructure.output.postgresql.entity.test_entity import TestEntity
@@ -167,6 +171,11 @@ class ReportPostgreSQLRepository:
                 .values(status=status)
             )
             report = await self.get_report_by_id(report_id)
+            self.session.add(
+                ReportIssueEntity(
+                    report_id=report.id, version=1, snapshot=snapshot_report(report)
+                )
+            )
             await self.session.commit()
         except Exception:
             await self.session.rollback()

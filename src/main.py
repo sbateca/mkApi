@@ -87,6 +87,9 @@ from infrastructure.input.rest.exception.exception_handler import (
     user_not_found_exception_handler,
 )
 from infrastructure.input.rest.report_controller import router as report_router
+from infrastructure.input.rest.report_verification_controller import (
+    router as report_verification_router,
+)
 from infrastructure.input.rest.role_controller import router as role_router
 from infrastructure.input.rest.sample_controller import router as sample_router
 from infrastructure.input.rest.sample_type_controller import (
@@ -122,6 +125,7 @@ class MicrolabAPI(FastAPI):
 app = MicrolabAPI(title="Microlab API", version="1.0.0")
 
 app.include_router(authentication_router)
+app.include_router(report_verification_router)
 authenticated = [Depends(get_authenticated_user)]
 
 app.include_router(client_router, dependencies=authenticated)

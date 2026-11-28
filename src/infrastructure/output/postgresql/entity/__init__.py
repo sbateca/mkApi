@@ -32,4 +32,6 @@ __all__ = [
 
 from infrastructure.output.postgresql.entity.report_entity import ReportEntity
 
-__all__ += ["ReportEntity"]
+from infrastructure.output.postgresql.entity.report_issue_entity import ReportIssueEntity
+
+__all__ += ["ReportEntity", "ReportIssueEntity"]
