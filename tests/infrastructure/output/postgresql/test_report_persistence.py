@@ -223,13 +223,16 @@ async def test_report_approval_locks_sample_before_changing_status():
     from sqlalchemy.dialects import postgresql
 
     session = AsyncMock()
+    session.add = Mock()
     repository = ReportPostgreSQLRepository(session)
     report_id = uuid4()
     sample_id = domain_sample().id
     locked_report = Mock()
     locked_report.scalar_one_or_none.return_value = sample_id
     session.execute.side_effect = [locked_report, Mock(), Mock()]
-    repository.get_report_by_id = AsyncMock(return_value=ReportEntity(id=report_id))
+    approved_report = report()
+    approved_report.id = report_id
+    repository.get_report_by_id = AsyncMock(return_value=approved_report)
 
     await repository.update_report_status(str(report_id), "Approved")
 
@@ -241,6 +244,11 @@ async def test_report_approval_locks_sample_before_changing_status():
     assert "FOR NO KEY UPDATE" in str(sample_lock)
     assert sample_id in sample_lock.params.values()
     assert write.params["status"] == "Approved"
+    issue = session.add.call_args.args[0]
+    assert issue.report_id == report_id
+    assert issue.version == 1
+    assert issue.snapshot["results"][0][2] == approved_report.tests[0].result
+    assert issue.sha256 is None
     session.commit.assert_awaited_once()
 
 

@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import AnyHttpUrl, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     report_pdf_bucket: str | None = None
     report_pdf_region: str = "us-east-1"
     report_pdf_endpoint_url: str | None = None
+    report_verification_base_url: AnyHttpUrl = AnyHttpUrl("http://localhost:8000")
 
     database_url: str
     jwt_secret_key: str = Field(min_length=32)

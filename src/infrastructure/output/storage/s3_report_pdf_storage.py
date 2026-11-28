@@ -58,6 +58,17 @@ class S3ReportPdfStorage:
         except (BotoCoreError, ClientError) as error:
             raise ReportPdfUnavailableError() from error
 
+    def read(self, key: str) -> bytes:
+        if not self.bucket:
+            raise ReportPdfUnavailableError()
+        try:
+            content = self._get(key)
+        except (BotoCoreError, ClientError) as error:
+            raise ReportPdfUnavailableError() from error
+        if content is None:
+            raise ReportPdfUnavailableError()
+        return content
+
     def _get(self, key: str) -> bytes | None:
         try:
             result = self.client.get_object(Bucket=self.bucket, Key=key)

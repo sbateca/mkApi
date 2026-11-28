@@ -130,18 +130,24 @@ async def test_collection_actions_reports_create_permission_without_listing_repo
 
 
 async def test_download_authorizes_before_generating_and_returns_pdf(monkeypatch):
-    from unittest.mock import Mock
+    from hashlib import sha256
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+    from uuid import uuid4
 
-    from domain.exception.report_exception import ReportPdfUnavailableError
     from infrastructure.configuration.dependencies import get_report_usecase
     from infrastructure.output.pdf.report_pdf_adapter import ReportPdfAdapter
+    from infrastructure.output.pdf.report_pdf_snapshot import snapshot_report
 
     usecase, persistence, _, _ = service()
     item = report()
     persistence.get_report_by_id.return_value = item
     storage = Mock()
     storage.get_or_create.side_effect = lambda key, generate: generate()
-    usecase.report_pdf_port = ReportPdfAdapter(storage)
+    issued = SimpleNamespace(code=uuid4(), sha256=None, snapshot=snapshot_report(item))
+    issues = AsyncMock()
+    issues.get_current_for_update.return_value = issued
+    usecase.report_pdf_port = ReportPdfAdapter(storage, issues, "https://example.test")
     monkeypatch.setitem(app.dependency_overrides, get_report_usecase, lambda: usecase)
 
     async with AsyncClient(
@@ -154,14 +160,23 @@ async def test_download_authorizes_before_generating_and_returns_pdf(monkeypatch
 
         item.status = "approved"
         response = await client.get(url)
-        storage.get_or_create.side_effect = ReportPdfUnavailableError()
+        digest = sha256(response.content).hexdigest()
+        issues.mark_issued.assert_awaited_once_with(issued, digest)
+        issued.sha256 = digest
+        storage.read.return_value = response.content
+        repeated = await client.get(url)
+        storage.read.return_value = b"changed"
         unavailable = await client.get(url)
 
     assert unavailable.status_code == 503
-    assert response.status_code == 200
+    assert response.status_code == repeated.status_code == 200
+    assert response.content == repeated.content
     assert response.headers["content-type"] == "application/pdf"
     assert response.headers["content-disposition"] == (
         f'attachment; filename="reporte-{item.id}.pdf"'
     )
     assert response.content.startswith(b"%PDF-")
-    assert storage.get_or_create.call_args.args[0] == f"reports/v2/{item.id}.pdf"
+    storage.get_or_create.assert_called_once()
+    assert (
+        storage.get_or_create.call_args.args[0] == f"reports/issued/{issued.code}.pdf"
+    )

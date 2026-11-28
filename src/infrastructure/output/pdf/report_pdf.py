@@ -3,6 +3,9 @@ from io import BytesIO
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from reportlab.graphics import renderPDF
+from reportlab.graphics.barcode.qr import QrCodeWidget
+from reportlab.graphics.shapes import Drawing
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import letter
@@ -16,7 +19,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from domain.model.report import Report
+from infrastructure.output.pdf.report_pdf_snapshot import ReportPdfSnapshot
 
 NAVY = colors.HexColor("#1c2876")
 INK = colors.HexColor("#19254a")
@@ -89,7 +92,15 @@ def _draw_paragraph(canvas, value, style, x, top, width) -> None:
     paragraph.drawOn(canvas, x, top - height)
 
 
-def _page_frame(canvas, document, *, logo: ImageReader, report_date: str) -> None:
+def _page_frame(
+    canvas,
+    document,
+    *,
+    logo: ImageReader,
+    report_date: str,
+    verification_url: str,
+    verification_code: str,
+) -> None:
     canvas.saveState()
 
     canvas.setStrokeColor(LINE)
@@ -108,6 +119,13 @@ def _page_frame(canvas, document, *, logo: ImageReader, report_date: str) -> Non
     _draw_paragraph(canvas, "Fecha del informe", LABEL, 460, 742, 96)
     _draw_paragraph(canvas, report_date, TEXT, 460, 727, 96)
 
+    qr = QrCodeWidget(verification_url, barWidth=47, barHeight=47)
+    drawing = Drawing(47, 47)
+    drawing.add(qr)
+    renderPDF.draw(drawing, canvas, 520, 83)
+    _draw_paragraph(canvas, "Verificación del informe", LABEL, 42, 116, 455)
+    _draw_paragraph(canvas, f"Código {verification_code}", FOOTER, 42, 102, 455)
+    canvas.linkURL(verification_url, rect=(42, 90, 500, 116), relative=0)
     canvas.setStrokeColor(ACCENT)
     canvas.setLineWidth(1.2)
     canvas.line(42, 77, 570, 77)
@@ -140,35 +158,19 @@ def _page_frame(canvas, document, *, logo: ImageReader, report_date: str) -> Non
     canvas.restoreState()
 
 
-def render_report_pdf(report: Report) -> bytes:
-    sample = report.sample
-    report_date = report.report_date.strftime("%d/%m/%Y")
-    details = [
-        ("Dirigido a", sample.client.name),
-        ("Código de muestra", sample.sample_code),
-        ("Tipo de muestra", sample.sample_type.name),
-        ("Muestra y lugar de toma", sample.sample_location),
-        ("Responsable de la toma", sample.responsable),
-        ("Fecha de toma", sample.get_sample_date.strftime("%d/%m/%Y")),
-        ("Fecha de recepción", sample.reception_date.strftime("%d/%m/%Y")),
-        ("Fecha de análisis", sample.analysis_date.strftime("%d/%m/%Y")),
-        ("Fecha del informe", report_date),
-    ]
+def render_report_pdf(
+    snapshot: ReportPdfSnapshot, verification_url: str, verification_code: str
+) -> bytes:
+    report_number = snapshot["report_number"]
+    report_date = snapshot["report_date"]
+    details = snapshot["details"]
     results = [
         [
             _text(title, COLUMN)
             for title in ("Ensayo", "Método", "Resultado", "Valor de referencia")
         ]
     ]
-    results.extend(
-        [
-            _text(test.analyte.name),
-            _text(test.analysis_method.name),
-            _text(test.result),
-            _text(test.criteria.name),
-        ]
-        for test in report.tests
-    )
+    results.extend([_text(value) for value in row] for row in snapshot["results"])
     output = BytesIO()
     document = SimpleDocTemplate(
         output,
@@ -176,12 +178,12 @@ def render_report_pdf(report: Report) -> bytes:
         leftMargin=42,
         rightMargin=42,
         topMargin=110,
-        bottomMargin=92,
-        title=f"Informe de ensayo {report.report_number}",
+        bottomMargin=144,
+        title=f"Informe de ensayo {report_number}",
         author="Microlab MK",
     )
     story = [
-        _text(f"Informe N.º {report.report_number}", TITLE),
+        _text(f"Informe N.º {report_number}", TITLE),
         Spacer(1, 19),
         _text("Datos de la muestra", SECTION),
         Spacer(1, 7),
@@ -193,12 +195,16 @@ def render_report_pdf(report: Report) -> bytes:
         _text("Resultados", SECTION),
         Spacer(1, 7),
     ]
-    if report.tests:
+    if snapshot["results"]:
         story.append(_table(results, [150, 117, 124, 137], header=True))
     else:
         story.append(_text("El reporte no contiene ensayos registrados."))
     page_frame = partial(
-        _page_frame, logo=ImageReader(LOGO_PATH), report_date=report_date
+        _page_frame,
+        logo=ImageReader(LOGO_PATH),
+        report_date=report_date,
+        verification_url=verification_url,
+        verification_code=verification_code,
     )
     document.build(story, onFirstPage=page_frame, onLaterPages=page_frame)
     return output.getvalue()

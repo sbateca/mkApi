@@ -82,6 +82,7 @@ from domain.usecase.authentication_use_case import AuthenticationUseCase
 from domain.usecase.client_use_case import ClientUseCase
 from domain.usecase.criteria_use_case import CriteriaUseCase
 from domain.usecase.report_use_case import ReportUseCase
+from domain.usecase.report_verification_use_case import ReportVerificationUseCase
 from domain.usecase.role_usecase import RoleUseCase
 from domain.usecase.sample_type_use_case import SampleTypeUseCase
 from domain.usecase.sample_use_case import SampleUseCase
@@ -179,6 +180,9 @@ from infrastructure.output.postgresql.repository.criteria_repository import (
 )
 from infrastructure.output.postgresql.repository.refresh_token_repository import (
     RefreshTokenPostgreSQLRepository,
+)
+from infrastructure.output.postgresql.repository.report_issue_repository import (
+    ReportIssueRepository,
 )
 from infrastructure.output.postgresql.repository.report_repository import (
     ReportPostgreSQLRepository,
@@ -814,10 +818,24 @@ def get_report_pdf_storage() -> S3ReportPdfStorage:
     )
 
 
+def get_report_issue_repository(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> ReportIssueRepository:
+    return ReportIssueRepository(session)
+
+
+def get_report_verification_usecase(
+    issues: Annotated[ReportIssueRepository, Depends(get_report_issue_repository)],
+) -> ReportVerificationUseCase:
+    return ReportVerificationUseCase(issues)
+
+
 def get_report_pdf_port(
     storage: Annotated[S3ReportPdfStorage, Depends(get_report_pdf_storage)],
+    issues: Annotated[ReportIssueRepository, Depends(get_report_issue_repository)],
 ) -> ReportPdfPort:
-    return ReportPdfAdapter(storage)
+    settings = get_settings()
+    return ReportPdfAdapter(storage, issues, str(settings.report_verification_base_url))
 
 
 def get_report_usecase(
