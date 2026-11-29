@@ -140,17 +140,12 @@ async def test_turnstile_protects_hash_lookup_and_preserves_public_qr(
         app.dependency_overrides, get_report_issue_repository, lambda: issues
     )
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
->>>>>>> a5fe961 ([MK] Fixing tests)
     def verify_request(request, *, timeout):
         assert request.full_url == str(verification_settings.turnstile_siteverify_url)
         assert request.get_method() == "POST"
         payload = json.loads(request.data)
         assert payload["secret"] == "private-key"
         result = {
-<<<<<<< HEAD
             "success": True,
             "action": "verify_report"
             if payload["response"] == "valid-token"
@@ -161,27 +156,6 @@ async def test_turnstile_protects_hash_lookup_and_preserves_public_qr(
 
     siteverify = Mock(side_effect=verify_request)
     monkeypatch.setattr(turnstile_adapter, "urlopen", siteverify)
-=======
-    def siteverify(url, secret, token):
-        assert secret == "private-key"
-        return {
-=======
->>>>>>> a5fe961 ([MK] Fixing tests)
-            "success": True,
-            "action": "verify_report"
-            if payload["response"] == "valid-token"
-            else "login",
-            "hostname": "localhost",
-        }
-        return BytesIO(json.dumps(result).encode())
-
-<<<<<<< HEAD
-    monkeypatch.setattr(turnstile_adapter, "_siteverify", siteverify)
->>>>>>> 39540eb ([MK] Adding turnstile check)
-=======
-    siteverify = Mock(side_effect=verify_request)
-    monkeypatch.setattr(turnstile_adapter, "urlopen", siteverify)
->>>>>>> a5fe961 ([MK] Fixing tests)
 
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
@@ -214,11 +188,4 @@ async def test_turnstile_protects_hash_lookup_and_preserves_public_qr(
             await client.post(path, json={"turnstileToken": "valid-token"})
         ).status_code == 503
         issues.get_verification_by_digest.assert_not_awaited()
-<<<<<<< HEAD
-<<<<<<< HEAD
         assert siteverify.call_count == 2
-=======
->>>>>>> 39540eb ([MK] Adding turnstile check)
-=======
-        assert siteverify.call_count == 2
->>>>>>> a5fe961 ([MK] Fixing tests)

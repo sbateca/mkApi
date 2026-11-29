@@ -10,21 +10,16 @@ from application.dto.response.login_response_dto import LoginResponseDto
 from application.dto.response.user_response_dto import UserResponseDto
 from domain.exception.authentication_exception import AuthenticationError
 from domain.model.auth_tokens import AuthTokens
-from domain.model.auth_tokens import AuthTokens
 from domain.util.constants import UserRole
-from infrastructure.configuration import dependencies
 from infrastructure.configuration import dependencies
 from infrastructure.configuration.dependencies import (
     get_authentication_handler,
-    get_authentication_use_case,
     get_authentication_use_case,
     get_jwt_adapter,
     get_user_handler,
 )
 from infrastructure.configuration.settings import Settings
-from infrastructure.configuration.settings import Settings
 from infrastructure.input.rest.security.authentication import get_authenticated_user
-from infrastructure.output.security import turnstile_adapter
 from infrastructure.output.security import turnstile_adapter
 from infrastructure.output.security.jwt_adapter import JwtAdapter
 from main import app
