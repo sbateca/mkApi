@@ -213,12 +213,14 @@ async def test_turnstile_validates_before_authentication(
     )
     monkeypatch.setattr(dependencies, "get_settings", lambda: settings)
 
-    def siteverify(url, secret, response):
-        assert url == siteverify_url
-        assert (secret, response) == ("test-key", token)
-        return result
+    def verify_request(request, *, timeout):
+        assert request.full_url == siteverify_url
+        assert request.get_method() == "POST"
+        assert json.loads(request.data) == {"secret": "test-key", "response": token}
+        return BytesIO(json.dumps(result).encode())
 
-    monkeypatch.setattr(turnstile_adapter, "_siteverify", siteverify)
+    siteverify = Mock(side_effect=verify_request)
+    monkeypatch.setattr(turnstile_adapter, "urlopen", siteverify)
     service = AsyncMock()
     service.login.return_value = AuthTokens(
         access_token="access-token", refresh_token="refresh-token"
@@ -235,6 +237,10 @@ async def test_turnstile_validates_before_authentication(
             response = await client.post("/auth/login", json=payload)
 
         assert response.status_code == status_code
+        if token is None:
+            siteverify.assert_not_called()
+        else:
+            assert siteverify.call_count == 1
         if status_code == 200:
             service.login.assert_awaited_once()
         else:
