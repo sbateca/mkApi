@@ -1,5 +1,7 @@
+import json
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock
+from io import BytesIO
+from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 import pytest
@@ -138,15 +140,22 @@ async def test_turnstile_protects_hash_lookup_and_preserves_public_qr(
         app.dependency_overrides, get_report_issue_repository, lambda: issues
     )
 
-    def siteverify(url, secret, token):
-        assert secret == "private-key"
-        return {
+    def verify_request(request, *, timeout):
+        assert request.full_url == str(verification_settings.turnstile_siteverify_url)
+        assert request.get_method() == "POST"
+        payload = json.loads(request.data)
+        assert payload["secret"] == "private-key"
+        result = {
             "success": True,
-            "action": "verify_report" if token == "valid-token" else "login",
+            "action": "verify_report"
+            if payload["response"] == "valid-token"
+            else "login",
             "hostname": "localhost",
         }
+        return BytesIO(json.dumps(result).encode())
 
-    monkeypatch.setattr(turnstile_adapter, "_siteverify", siteverify)
+    siteverify = Mock(side_effect=verify_request)
+    monkeypatch.setattr(turnstile_adapter, "urlopen", siteverify)
 
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
@@ -179,3 +188,4 @@ async def test_turnstile_protects_hash_lookup_and_preserves_public_qr(
             await client.post(path, json={"turnstileToken": "valid-token"})
         ).status_code == 503
         issues.get_verification_by_digest.assert_not_awaited()
+        assert siteverify.call_count == 2
