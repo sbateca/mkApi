@@ -1,14 +1,29 @@
+import json
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock
+from io import BytesIO
+from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from pydantic import SecretStr
 
 from domain.model.report_verification import ReportVerification
 from infrastructure.configuration.dependencies import get_report_issue_repository
+from infrastructure.configuration.settings import Settings, get_settings
 from infrastructure.input.rest.security.authentication import get_authenticated_user
+from infrastructure.output.security import turnstile_adapter
 from main import app
+
+
+@pytest.fixture(autouse=True)
+def verification_settings(monkeypatch):
+    settings = Settings(
+        database_url="postgresql+asyncpg://localhost/test",
+        jwt_secret_key="test-only-secret-for-authentication",
+    )
+    monkeypatch.setitem(app.dependency_overrides, get_settings, lambda: settings)
+    return settings
 
 
 @pytest.mark.parametrize("is_current", [True, False])
@@ -97,3 +112,80 @@ async def test_verification_by_file_hash_is_public_and_rejects_unknown_files(
         original,
         altered,
     ]
+
+
+async def test_turnstile_protects_hash_lookup_and_preserves_public_qr(
+    monkeypatch,
+    verification_settings,
+):
+    verification_settings.report_verification_turnstile_required = True
+    verification_settings.report_verification_turnstile_site_key = "public-site-key"
+    verification_settings.report_verification_turnstile_secret_key = SecretStr(
+        "private-key"
+    )
+    verification_settings.report_verification_turnstile_hostname = "localhost"
+
+    digest = "a" * 64
+    issue = ReportVerification(
+        report_number="<FE-123>",
+        version=1,
+        issued_at=datetime(2026, 11, 27, tzinfo=UTC),
+        sha256=digest,
+        is_current=True,
+    )
+    issues = AsyncMock()
+    issues.get_verification.return_value = issue
+    issues.get_verification_by_digest.return_value = issue
+    monkeypatch.setitem(
+        app.dependency_overrides, get_report_issue_repository, lambda: issues
+    )
+
+    def verify_request(request, *, timeout):
+        assert request.full_url == str(verification_settings.turnstile_siteverify_url)
+        assert request.get_method() == "POST"
+        payload = json.loads(request.data)
+        assert payload["secret"] == "private-key"
+        result = {
+            "success": True,
+            "action": "verify_report"
+            if payload["response"] == "valid-token"
+            else "login",
+            "hostname": "localhost",
+        }
+        return BytesIO(json.dumps(result).encode())
+
+    siteverify = Mock(side_effect=verify_request)
+    monkeypatch.setattr(turnstile_adapter, "urlopen", siteverify)
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        path = f"/verify/reports/hash/{digest}"
+        home = await client.get("/verify/reports")
+        qr = await client.get(f"/verify/reports/{uuid4()}")
+        assert home.status_code == qr.status_code == 200
+        assert 'data-action="verify_report"' in home.text
+        assert 'data-sitekey="public-site-key"' in home.text
+        assert "private-key" not in home.text
+        assert 'id="report-challenge"' not in qr.text
+
+        assert (await client.get(path)).status_code == 400
+        assert (await client.post(path, json={})).status_code == 400
+        assert (
+            await client.post(path, json={"turnstileToken": "login-token"})
+        ).status_code == 400
+        issues.get_verification_by_digest.assert_not_awaited()
+
+        valid = await client.post(path, json={"turnstileToken": "valid-token"})
+        assert valid.status_code == 200
+        assert valid.json()["report"]["reportNumber"] == "<FE-123>"
+        issues.get_verification_by_digest.assert_awaited_once_with(digest)
+
+        verification_settings.report_verification_turnstile_secret_key = None
+        issues.get_verification_by_digest.reset_mock()
+        assert (await client.get(path)).status_code == 503
+        assert (
+            await client.post(path, json={"turnstileToken": "valid-token"})
+        ).status_code == 503
+        issues.get_verification_by_digest.assert_not_awaited()
+        assert siteverify.call_count == 2

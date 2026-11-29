@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from application.dto.request.login_request_dto import LoginRequestDto
 from application.dto.request.refresh_token_request_dto import RefreshTokenRequestDto
@@ -11,6 +11,10 @@ from application.handler.authentication_handler_interface import (
     AuthenticationHandlerInterface,
 )
 from application.handler.user_handler_interface import UserHandlerInterface
+from domain.exception.challenge_verification_exception import (
+    ChallengeVerificationFailedError,
+    ChallengeVerificationUnavailableError,
+)
 from domain.model.authenticated_user import AuthenticatedUser
 from infrastructure.configuration.dependencies import (
     get_authentication_handler,
@@ -46,7 +50,12 @@ async def login(
     login_request_dto: LoginRequestDto,
     handler: AuthenticationHandlerDependency,
 ) -> LoginResponseDto:
-    return await handler.login(login_request_dto)
+    try:
+        return await handler.login(login_request_dto)
+    except ChallengeVerificationFailedError as error:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from error
+    except ChallengeVerificationUnavailableError as error:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(error)) from error
 
 
 @router.post("/refresh", response_model=LoginResponseDto)
