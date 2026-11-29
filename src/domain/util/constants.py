@@ -51,6 +51,12 @@ AUTHENTICATION_FAILED_ERROR_MESSAGE = (
 )
 
 
+CHALLENGE_VERIFICATION_FAILED_ERROR_MESSAGE = "Security verification failed."
+CHALLENGE_VERIFICATION_UNAVAILABLE_ERROR_MESSAGE = (
+    "Security verification is unavailable."
+)
+
+
 ACTION_UNSUPPORTED_ERROR_MESSAGE = "This action is not available for this resource."
 ACTION_FORBIDDEN_ERROR_MESSAGE = "Doesn't have permission to perform this action"
 REPORT_ALREADY_EXISTS_ERROR_MESSAGE = "This sample already has a report."

@@ -1,5 +1,8 @@
 from enum import Enum
 
+CHALLENGE_VERIFICATION_TOKEN_ALIAS = "turnstileToken"
+CHALLENGE_VERIFICATION_TOKEN_MAX_LENGTH = 2048
+
 
 class ClientRequestError(Enum):
     BLANK_CLIENT_ID = "Client ID cannot be blank"

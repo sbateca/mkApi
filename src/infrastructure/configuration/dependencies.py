@@ -61,6 +61,7 @@ from domain.spi.analysis_method_persistence_port import AnalysisMethodPersistenc
 from domain.spi.analyte_persistence_port import AnalytePersistencePort
 from domain.spi.authentication_service_port import AuthenticationServicePort
 from domain.spi.authorization_port import AuthorizationPort
+from domain.spi.challenge_verification_port import ChallengeVerificationPort
 from domain.spi.client_persistence_port import ClientPersistencePort
 from domain.spi.criteria_persistence_port import CriteriaPersistencePort
 from domain.spi.password_hasher_port import PasswordHasherPort
@@ -89,7 +90,7 @@ from domain.usecase.sample_use_case import SampleUseCase
 from domain.usecase.test_type_use_case import TestTypeUseCase
 from domain.usecase.test_use_case import TestUseCase
 from domain.usecase.user_use_case import UserUseCase
-from infrastructure.configuration.settings import get_settings
+from infrastructure.configuration.settings import Settings, get_settings
 from infrastructure.output.authorization.casbin_authorization_adapter import (
     CasbinAuthorizationAdapter,
 )
@@ -208,7 +209,12 @@ from infrastructure.output.postgresql.repository.user_repository import (
 from infrastructure.output.security.bcrypt_password_hasher import BcryptPasswordHasher
 from infrastructure.output.security.jwt_adapter import JwtAdapter
 from infrastructure.output.security.refresh_token_adapter import RefreshTokenAdapter
+from infrastructure.output.security.turnstile_adapter import TurnstileAdapter
 from infrastructure.output.storage.s3_report_pdf_storage import S3ReportPdfStorage
+from infrastructure.util.constants import (
+    TURNSTILE_LOGIN_ACTION,
+    TURNSTILE_REPORT_VERIFICATION_ACTION,
+)
 
 
 @lru_cache
@@ -765,11 +771,31 @@ def get_authentication_use_case(
     )
 
 
+def get_login_verifier() -> ChallengeVerificationPort | None:
+    settings = get_settings()
+    secret = (
+        settings.turnstile_secret_key.get_secret_value().strip()
+        if settings.turnstile_secret_key is not None
+        else ""
+    )
+    if not secret and not settings.turnstile_required:
+        return None
+    return TurnstileAdapter(
+        secret=secret,
+        siteverify_url=str(settings.turnstile_siteverify_url),
+        hostname=settings.turnstile_hostname.strip(),
+        action=TURNSTILE_LOGIN_ACTION,
+    )
+
+
 def get_authentication_handler(
     service: Annotated[AuthenticationServicePort, Depends(get_authentication_use_case)],
     mapper: Annotated[LoginMapper, Depends(LoginMapper)],
+    verifier: Annotated[ChallengeVerificationPort | None, Depends(get_login_verifier)],
 ) -> AuthenticationHandlerInterface:
-    return AuthenticationHandler(login_mapper=mapper, authentication_service=service)
+    return AuthenticationHandler(
+        login_mapper=mapper, authentication_service=service, login_verifier=verifier
+    )
 
 
 def get_report_mapper() -> ReportMapper:
@@ -826,8 +852,20 @@ def get_report_issue_repository(
 
 def get_report_verification_usecase(
     issues: Annotated[ReportIssueRepository, Depends(get_report_issue_repository)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> ReportVerificationUseCase:
-    return ReportVerificationUseCase(issues)
+    verifier = None
+    if settings.report_turnstile_enabled:
+        secret = settings.report_verification_turnstile_secret_key
+        verifier = TurnstileAdapter(
+            secret=secret.get_secret_value().strip()
+            if settings.report_turnstile_configured and secret is not None
+            else "",
+            siteverify_url=str(settings.turnstile_siteverify_url),
+            hostname=settings.report_verification_turnstile_hostname.strip(),
+            action=TURNSTILE_REPORT_VERIFICATION_ACTION,
+        )
+    return ReportVerificationUseCase(issues, verifier)
 
 
 def get_report_pdf_port(

@@ -2,6 +2,12 @@ from enum import Enum
 
 REPORT_PDF_UNAVAILABLE_MESSAGE = "Report PDF storage is unavailable."
 
+TURNSTILE_SITEVERIFY_TIMEOUT_SECONDS = 5
+TURNSTILE_LOGIN_ACTION = "login"
+TURNSTILE_REPORT_VERIFICATION_ACTION = "verify_report"
+TURNSTILE_WIDGET_SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js"
+TURNSTILE_INVALID_RESPONSE_MESSAGE = "Invalid Siteverify response"
+
 
 class ClientErrorType(Enum):
     CLIENT_ALREADY_EXISTS = "CLIENT_ALREADY_EXISTS"
