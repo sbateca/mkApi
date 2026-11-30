@@ -190,3 +190,30 @@ an access error. Provision the bucket separately and keep it private.
   one revision in the configured environment.
 - Run `make test` for the test suite, `make test-coverage` for coverage, and
   `make quality` for lint and formatting checks.
+
+## Sample collection visits and Google Calendar
+
+`POST /visits` schedules a sample collection visit with a client, an internal
+collector, a location, and a timezone-aware start and end. Use
+`PUT /visits/{id}` to reschedule it and `DELETE /visits/{id}` to cancel it.
+Pass `visitId` to `POST /samples` to register a sample from the visit. A visit
+can produce several samples for the same client. Apply the database migrations
+before enabling this feature.
+
+1. Enable the [Google Calendar API](https://developers.google.com/workspace/calendar/api/guides/overview)
+   in a Google Cloud project and configure an OAuth client.
+2. Share the target calendar with the Google account that authorizes the
+   integration. Give the account permission to make changes to events.
+3. Complete [offline OAuth authorization](https://developers.google.com/identity/protocols/oauth2/web-server#offline)
+   for that account with the `https://www.googleapis.com/auth/calendar.events`
+   scope. Save the resulting refresh token as a secret.
+4. Set `GOOGLE_CALENDAR_ID`, `GOOGLE_CALENDAR_CLIENT_ID`,
+   `GOOGLE_CALENDAR_CLIENT_SECRET`, and `GOOGLE_CALENDAR_REFRESH_TOKEN` in the
+   API environment. Set `VISIT_APP_BASE_URL` to add a workspace link to each event.
+   Override `GOOGLE_CALENDAR_TOKEN_URL` and `GOOGLE_CALENDAR_API_URL` to use
+   different OAuth token and Calendar API endpoints.
+
+The API saves changes in PostgreSQL before synchronizing them in the background.
+Updates keep the same Google Calendar event ID, and cancellations remove the
+event. Failed Google requests are retried. When Calendar credentials are absent,
+visits can still be scheduled and their synchronization stays pending.

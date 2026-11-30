@@ -26,3 +26,8 @@ class SampleResponseDto(BaseModel):
     analysis_date: date = Field(serialization_alias="analysisDate")
     sample_location: str = Field(serialization_alias="sampleLocation")
     responsable: str
+    visit_id: UUID | None = Field(
+        default=None,
+        serialization_alias="visitId",
+        exclude_if=lambda value: value is None,
+    )

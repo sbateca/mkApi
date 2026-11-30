@@ -1,4 +1,4 @@
-from enum import Enum
+from enum import Enum, StrEnum
 
 DOMAIN_ERROR_MESSAGE = "A domain error occurred"
 UNEXPECTED_ERROR_MESSAGE = "An unexpected error occurred"
@@ -99,7 +99,23 @@ class ReportStatus(Enum):
         return status.value if isinstance(status, cls) else status.strip().lower()
 
 
+CLIENT_HAS_VISITS_MESSAGE = "The client is associated with collection visits."
+USER_HAS_VISITS_MESSAGE = "The user is assigned to collection visits."
+VISIT_SAMPLE_CLIENT_MISMATCH_MESSAGE = (
+    "The sample and visit must belong to the same client."
+)
+VISIT_SAMPLE_CANCELLED_MESSAGE = "Samples cannot be registered for a cancelled visit."
+VISIT_CLIENT_CHANGE_MESSAGE = "The client cannot be changed once a visit has samples."
+VISIT_NOT_FOUND_MESSAGE = "The visit was not found."
+VISIT_CANCELLED_MESSAGE = "A cancelled visit cannot be rescheduled."
+VISIT_COLLECTOR_NOT_FOUND_MESSAGE = "The collector must be a staff user."
+VISIT_INVALID_INTERVAL_MESSAGE = (
+    "Visit dates must include a time zone and the end must be after the start."
+)
+
+
 class ResourceType(Enum):
+    VISIT = "visit"
     CLIENT = "client"
     ANALYSIS_METHOD = "analysis_method"
     TEST_TYPE = "test_type"
@@ -111,3 +127,8 @@ class ResourceType(Enum):
     ROLE = "role"
     USER = "user"
     REPORT = "report"
+
+
+class CalendarSyncStatus(StrEnum):
+    PENDING = "pending"
+    SYNCED = "synced"

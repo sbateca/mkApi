@@ -26,6 +26,7 @@ from application.handler.impl.sample_type_handler import SampleTypeHandler
 from application.handler.impl.test_handler import TestHandler
 from application.handler.impl.test_type_handler import TestTypeHandler
 from application.handler.impl.user_handler import UserHandler
+from application.handler.impl.visit_handler import VisitHandler
 from application.handler.report_handler_interface import ReportHandlerInterface
 from application.handler.role_handler_interface import RoleHandlerInterface
 from application.handler.sample_handler_interface import SampleHandlerInterface
@@ -33,6 +34,7 @@ from application.handler.sample_type_handler_interface import SampleTypeHandlerI
 from application.handler.test_handler_interface import TestHandlerInterface
 from application.handler.test_type_handler_interface import TestTypeHandlerInterface
 from application.handler.user_handler_interface import UserHandlerInterface
+from application.handler.visit_handler_interface import VisitHandlerInterface
 from application.mapper.analysis_method_mapper import AnalysisMethodMapper
 from application.mapper.analyte_mapper import AnalyteMapper
 from application.mapper.client_mapper import ClientMapper
@@ -45,6 +47,7 @@ from application.mapper.sample_type_mapper import SampleTypeMapper
 from application.mapper.test_mapper import TestMapper
 from application.mapper.test_type_mapper import TestTypeMapper
 from application.mapper.user_mapper import UserMapper
+from application.mapper.visit_mapper import VisitMapper
 from domain.api.analysis_method_service_port import AnalysisMethodServicePort
 from domain.api.analyte_service_port import AnalyteServicePort
 from domain.api.client_service_port import ClientServicePort
@@ -56,6 +59,7 @@ from domain.api.sample_type_service_port import SampleTypeServicePort
 from domain.api.test_service_port import TestServicePort
 from domain.api.test_type_service_port import TestTypeServicePort
 from domain.api.user_service_port import UserServicePort
+from domain.api.visit_service_port import VisitServicePort
 from domain.policy.action_policy import ActionPolicy
 from domain.spi.analysis_method_persistence_port import AnalysisMethodPersistencePort
 from domain.spi.analyte_persistence_port import AnalytePersistencePort
@@ -90,6 +94,7 @@ from domain.usecase.sample_use_case import SampleUseCase
 from domain.usecase.test_type_use_case import TestTypeUseCase
 from domain.usecase.test_use_case import TestUseCase
 from domain.usecase.user_use_case import UserUseCase
+from domain.usecase.visit_use_case import VisitUseCase
 from infrastructure.configuration.settings import Settings, get_settings
 from infrastructure.output.authorization.casbin_authorization_adapter import (
     CasbinAuthorizationAdapter,
@@ -206,6 +211,7 @@ from infrastructure.output.postgresql.repository.test_type_repository import (
 from infrastructure.output.postgresql.repository.user_repository import (
     UserPostgreSQLRepository,
 )
+from infrastructure.output.postgresql.repository.visit_repository import VisitRepository
 from infrastructure.output.security.bcrypt_password_hasher import BcryptPasswordHasher
 from infrastructure.output.security.jwt_adapter import JwtAdapter
 from infrastructure.output.security.refresh_token_adapter import RefreshTokenAdapter
@@ -922,3 +928,15 @@ def get_report_handler(
     service: Annotated[ReportServicePort, Depends(get_report_usecase)],
 ) -> ReportHandlerInterface:
     return ReportHandler(mapper, service)
+
+
+def get_visit_usecase(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> VisitServicePort:
+    return VisitUseCase(VisitRepository(session))
+
+
+def get_visit_handler(
+    service: Annotated[VisitServicePort, Depends(get_visit_usecase)],
+) -> VisitHandlerInterface:
+    return VisitHandler(VisitMapper(), service)

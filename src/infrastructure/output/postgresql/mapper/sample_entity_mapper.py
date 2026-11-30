@@ -28,6 +28,7 @@ class SampleEntityMapper:
             analysis_date=sample.analysis_date,
             sample_location=sample.sample_location,
             responsable=sample.responsable,
+            visit_id=sample.visit_id,
         )
 
     def to_domain(self, entity: SampleEntity) -> Sample | None:
@@ -44,6 +45,7 @@ class SampleEntityMapper:
                 analysis_date=entity.analysis_date,
                 sample_location=entity.sample_location,
                 responsable=entity.responsable,
+                visit_id=entity.visit_id,
             )
         return None
 

@@ -7,6 +7,10 @@ from infrastructure.output.postgresql.entity.criteria_entity import CriteriaEnti
 from infrastructure.output.postgresql.entity.refresh_token_entity import (
     RefreshTokenEntity,
 )
+from infrastructure.output.postgresql.entity.report_entity import ReportEntity
+from infrastructure.output.postgresql.entity.report_issue_entity import (
+    ReportIssueEntity,
+)
 from infrastructure.output.postgresql.entity.role_entity import RoleEntity
 from infrastructure.output.postgresql.entity.sample_entity import SampleEntity
 from infrastructure.output.postgresql.entity.sample_type_entity import SampleTypeEntity
@@ -14,6 +18,7 @@ from infrastructure.output.postgresql.entity.test_entity import TestEntity
 from infrastructure.output.postgresql.entity.test_type_entity import TestTypeEntity
 from infrastructure.output.postgresql.entity.user_entity import UserEntity
 from infrastructure.output.postgresql.entity.user_role_entity import UserRoleEntity
+from infrastructure.output.postgresql.entity.visit_entity import VisitEntity
 
 __all__ = [
     "AnalysisMethodEntity",
@@ -28,11 +33,7 @@ __all__ = [
     "TestTypeEntity",
     "UserEntity",
     "UserRoleEntity",
+    "ReportEntity",
+    "ReportIssueEntity",
+    "VisitEntity",
 ]
-
-from infrastructure.output.postgresql.entity.report_entity import ReportEntity
-from infrastructure.output.postgresql.entity.report_issue_entity import (
-    ReportIssueEntity,
-)
-
-__all__ += ["ReportEntity", "ReportIssueEntity"]

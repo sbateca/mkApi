@@ -42,6 +42,18 @@ class Settings(BaseSettings):
         "https://challenges.cloudflare.com/turnstile/v0/siteverify"
     )
 
+    google_calendar_token_url: AnyHttpUrl = AnyHttpUrl(
+        "https://oauth2.googleapis.com/token"
+    )
+    google_calendar_api_url: AnyHttpUrl = AnyHttpUrl(
+        "https://www.googleapis.com/calendar/v3/calendars"
+    )
+    google_calendar_id: str = ""
+    google_calendar_client_id: str = ""
+    google_calendar_client_secret: SecretStr | None = None
+    google_calendar_refresh_token: SecretStr | None = None
+    visit_app_base_url: str = ""
+
     database_url: str
     jwt_secret_key: str = Field(min_length=32)
     jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"

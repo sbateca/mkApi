@@ -17,3 +17,4 @@ class Sample:
     sample_location: str
     responsable: str
     id: UUID | None = None
+    visit_id: UUID | None = None

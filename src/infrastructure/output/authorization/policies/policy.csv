@@ -62,3 +62,13 @@ p, Client, sample, read, own
 p, Client, test, read, own
 p, Client, report, read, own
 p, Client, report, download, own
+
+p, Technical Director, visit, create, all
+p, Technical Director, visit, read, all
+p, Technical Director, visit, update, all
+p, Technical Director, visit, delete, all
+p, Analyst, visit, read, all
+p, Receptionist, visit, create, all
+p, Receptionist, visit, read, all
+p, Receptionist, visit, update, all
+p, Receptionist, visit, delete, all
