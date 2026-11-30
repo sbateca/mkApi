@@ -101,6 +101,8 @@ from infrastructure.input.rest.security.authentication import (
 from infrastructure.input.rest.test_controller import router as test_router
 from infrastructure.input.rest.test_type_controller import router as test_type_router
 from infrastructure.input.rest.user_controller import router as user_router
+from infrastructure.input.rest.visit_controller import router as visit_router
+from infrastructure.output.calendar.visit_sync_worker import visit_sync_lifespan
 
 cors_origins = [
     origin.strip()
@@ -122,7 +124,7 @@ class MicrolabAPI(FastAPI):
         )
 
 
-app = MicrolabAPI(title="Microlab API", version="1.0.0")
+app = MicrolabAPI(title="Microlab API", version="1.0.0", lifespan=visit_sync_lifespan)
 
 app.include_router(authentication_router)
 app.include_router(report_verification_router)
@@ -139,6 +141,7 @@ app.include_router(test_router, dependencies=authenticated)
 app.include_router(role_router, dependencies=authenticated)
 app.include_router(user_router, dependencies=authenticated)
 app.include_router(report_router, dependencies=authenticated)
+app.include_router(visit_router, dependencies=authenticated)
 
 app.add_exception_handler(
     RequestValidationError,

@@ -1,7 +1,10 @@
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from domain.exception.domain_exception import DomainError
+from domain.util.constants import USER_HAS_VISITS_MESSAGE
 from infrastructure.output.postgresql.entity.user_entity import UserEntity
 from infrastructure.output.postgresql.entity.user_role_entity import UserRoleEntity
 
@@ -68,7 +71,16 @@ class UserPostgreSQLRepository:
         return result.scalars().all()
 
     async def delete_user(self, user_id: str) -> None:
-        user_entity = await self.get_user_by_id(user_id)
-        if user_entity:
-            await self.session.delete(user_entity)
-            await self.session.commit()
+        try:
+            user_entity = await self.get_user_by_id(user_id)
+            if user_entity:
+                await self.session.delete(user_entity)
+                await self.session.commit()
+        except IntegrityError as error:
+            await self.session.rollback()
+            if (
+                getattr(error.orig.__cause__, "constraint_name", None)
+                == "visits_collector_id_fkey"
+            ):
+                raise DomainError(USER_HAS_VISITS_MESSAGE) from error
+            raise

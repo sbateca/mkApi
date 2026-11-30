@@ -1,4 +1,5 @@
 from datetime import date
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -21,6 +22,7 @@ class SampleRequestDto(BaseModel):
     analysis_date: date = Field(alias="analysisDate")
     sample_location: str = Field(alias="sampleLocation", max_length=250)
     responsable: str = Field(max_length=150)
+    visit_id: UUID | None = Field(default=None, alias="visitId")
 
     @field_validator("sample_code")
     @classmethod

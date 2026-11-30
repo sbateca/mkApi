@@ -4,14 +4,21 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from domain.exception.domain_exception import DomainError
 from domain.exception.sample_exception import (
     SampleClientChangeWithApprovedReportError,
     SampleInUseError,
     SampleNotFoundError,
 )
-from domain.util.constants import ReportStatus
+from domain.exception.visit_exception import VisitNotFoundError
+from domain.util.constants import (
+    VISIT_SAMPLE_CANCELLED_MESSAGE,
+    VISIT_SAMPLE_CLIENT_MISMATCH_MESSAGE,
+    ReportStatus,
+)
 from infrastructure.output.postgresql.entity.report_entity import ReportEntity
 from infrastructure.output.postgresql.entity.sample_entity import SampleEntity
+from infrastructure.output.postgresql.entity.visit_entity import VisitEntity
 
 
 class SamplePostgreSQLRepository:
@@ -76,6 +83,8 @@ class SamplePostgreSQLRepository:
         return result.scalar_one_or_none()
 
     async def save_sample(self, entity: SampleEntity) -> SampleEntity:
+        if entity.visit_id is not None:
+            await self._check_visit(entity)
         self.session.add(entity)
         await self.session.commit()
         return await self.get_sample_by_id(str(entity.id))
@@ -98,12 +107,27 @@ class SamplePostgreSQLRepository:
                 result = await self.session.execute(select(approved.exists()))
                 if result.scalar_one():
                     raise SampleClientChangeWithApprovedReportError()
+            if entity.visit_id is not None and current_client_id != entity.client_id:
+                raise DomainError(VISIT_SAMPLE_CLIENT_MISMATCH_MESSAGE)
             await self.session.merge(entity)
             await self.session.commit()
         except Exception:
             await self.session.rollback()
             raise
         return await self.get_sample_by_id(str(entity.id))
+
+    async def _check_visit(self, entity: SampleEntity) -> None:
+        visit = await self.session.scalar(
+            select(VisitEntity)
+            .where(VisitEntity.id == entity.visit_id)
+            .with_for_update()
+        )
+        if visit is None:
+            raise VisitNotFoundError()
+        if visit.client_id != entity.client_id:
+            raise DomainError(VISIT_SAMPLE_CLIENT_MISMATCH_MESSAGE)
+        if visit.cancelled:
+            raise DomainError(VISIT_SAMPLE_CANCELLED_MESSAGE)
 
     async def delete_sample(self, sample_id: str) -> None:
         try:

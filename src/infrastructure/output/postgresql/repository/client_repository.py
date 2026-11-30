@@ -1,6 +1,9 @@
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from domain.exception.domain_exception import DomainError
+from domain.util.constants import CLIENT_HAS_VISITS_MESSAGE
 from infrastructure.output.postgresql.entity.client_entity import ClientEntity
 
 
@@ -59,7 +62,16 @@ class ClientPostgreSQLRepository:
         return merged_client
 
     async def delete_client(self, client_id: str) -> None:
-        await self.session.execute(
-            delete(ClientEntity).where(ClientEntity.id == client_id)
-        )
-        await self.session.commit()
+        try:
+            await self.session.execute(
+                delete(ClientEntity).where(ClientEntity.id == client_id)
+            )
+            await self.session.commit()
+        except IntegrityError as error:
+            await self.session.rollback()
+            if (
+                getattr(error.orig.__cause__, "constraint_name", None)
+                == "visits_client_id_fkey"
+            ):
+                raise DomainError(CLIENT_HAS_VISITS_MESSAGE) from error
+            raise

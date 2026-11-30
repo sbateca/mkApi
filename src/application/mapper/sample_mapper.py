@@ -30,6 +30,7 @@ class SampleMapper:
             analysis_date=request.analysis_date,
             sample_location=request.sample_location,
             responsable=request.responsable,
+            visit_id=request.visit_id,
         )
 
     def to_response(self, sample: Sample) -> SampleResponseDto:
@@ -49,6 +50,7 @@ class SampleMapper:
             analysis_date=sample.analysis_date,
             sample_location=sample.sample_location,
             responsable=sample.responsable,
+            visit_id=sample.visit_id,
         )
 
     def to_response_list(self, samples: list[Sample]) -> list[SampleResponseDto]:

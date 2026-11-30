@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock
 from uuid import UUID
 
 import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from domain.model.client import Client as DomainClient
 from domain.model.sample import Sample as DomainSample
@@ -222,3 +223,35 @@ async def test_available_samples_excludes_any_report_using_correlated_query():
     assert "NOT (EXISTS" in statement
     assert "reports.sample_id = samples.id" in statement
     assert "reports.status" not in statement
+
+
+@pytest.mark.parametrize(
+    "cancelled, matching_client", [(True, True), (False, False), (False, True)]
+)
+async def test_sample_can_only_be_registered_for_an_active_visit_of_its_client(
+    cancelled, matching_client
+):
+    from domain.exception.domain_exception import DomainError
+    from infrastructure.output.postgresql.entity.visit_entity import VisitEntity
+    from infrastructure.output.postgresql.repository.sample_repository import (
+        SamplePostgreSQLRepository,
+    )
+
+    entity = sample_entity()
+    entity.visit_id = UUID("81d28f34-cb89-46f1-aca4-e94846790c84")
+    session = AsyncMock(spec=AsyncSession)
+    session.scalar.return_value = VisitEntity(
+        id=entity.visit_id,
+        client_id=CLIENT_ID if matching_client else SAMPLE_ID,
+        cancelled=cancelled,
+    )
+    repository = SamplePostgreSQLRepository(session)
+    repository.get_sample_by_id = AsyncMock(return_value=entity)
+
+    if cancelled or not matching_client:
+        with pytest.raises(DomainError):
+            await repository.save_sample(entity)
+        session.commit.assert_not_awaited()
+    else:
+        assert (await repository.save_sample(entity)).visit_id == entity.visit_id
+        session.commit.assert_awaited_once()
