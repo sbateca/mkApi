@@ -213,7 +213,32 @@ before enabling this feature.
    Override `GOOGLE_CALENDAR_TOKEN_URL` and `GOOGLE_CALENDAR_API_URL` to use
    different OAuth token and Calendar API endpoints.
 
-The API saves changes in PostgreSQL before synchronizing them in the background.
+The API saves each visit and schedules its Calendar job in `background_jobs`
+in the same transaction, then delivers a PostgreSQL notification on commit. The worker subscribes before checking persisted work at startup
+and after reconnecting. It waits for a notification when the queue is empty
+and schedules its next check from the earliest persisted retry time.
 Updates keep the same Google Calendar event ID, and cancellations remove the
 event. Failed Google requests are retried. When Calendar credentials are absent,
 visits can still be scheduled and their synchronization stays pending.
+
+
+### Celery worker
+
+Run `make docker-up-celery` to start the API, Redis, and the Calendar worker
+with the local Docker stack. The Compose override sets `CELERY_BROKER_URL`;
+for another deployment, configure that variable in both the API and the worker
+and run `PYTHONPATH=src celery -A infrastructure.output.tasks.celery_app:celery_app worker --queues=calendar`.
+The worker also needs the database and Google Calendar settings. Without the
+broker setting, the API handles pending Calendar work with its local worker.
+
+The `background_jobs` table records the job type, subject ID, revision, and
+next attempt. The API publishes the visit ID when the job is due. Celery
+delegates synchronization to `VisitCalendarSyncUseCase`. The worker serializes
+Google calls for each visit, releases the database transaction before calling
+Google, and commits the result only if the job still has the revision it
+processed. Failed publications can be retried from PostgreSQL.
+
+For an existing deployment, stop the API and Calendar worker before applying
+migration `2c317dd7af01`, then start both with the updated code. The migration
+copies pending Calendar jobs and their retry times before removing the legacy
+column from `visits`.

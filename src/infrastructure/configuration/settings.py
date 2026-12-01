@@ -42,6 +42,8 @@ class Settings(BaseSettings):
         "https://challenges.cloudflare.com/turnstile/v0/siteverify"
     )
 
+    celery_broker_url: str | None = None
+
     google_calendar_token_url: AnyHttpUrl = AnyHttpUrl(
         "https://oauth2.googleapis.com/token"
     )

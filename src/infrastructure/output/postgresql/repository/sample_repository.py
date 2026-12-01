@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from asyncpg.exceptions import ForeignKeyViolationError
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
@@ -14,6 +16,7 @@ from domain.exception.visit_exception import VisitNotFoundError
 from domain.util.constants import (
     VISIT_SAMPLE_CANCELLED_MESSAGE,
     VISIT_SAMPLE_CLIENT_MISMATCH_MESSAGE,
+    VISIT_SAMPLE_EXPIRED_MESSAGE,
     ReportStatus,
 )
 from infrastructure.output.postgresql.entity.report_entity import ReportEntity
@@ -128,6 +131,8 @@ class SamplePostgreSQLRepository:
             raise DomainError(VISIT_SAMPLE_CLIENT_MISMATCH_MESSAGE)
         if visit.cancelled:
             raise DomainError(VISIT_SAMPLE_CANCELLED_MESSAGE)
+        if visit.ends_at <= datetime.now(UTC):
+            raise DomainError(VISIT_SAMPLE_EXPIRED_MESSAGE)
 
     async def delete_sample(self, sample_id: str) -> None:
         try:

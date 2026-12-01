@@ -1,0 +1,46 @@
+services:
+  mkapi:
+    environment:
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
+    depends_on:
+      redis:
+        condition: service_healthy
+      calendar-worker:
+        condition: service_started
+
+  calendar-worker:
+    build: .
+    command: ["celery", "-A", "infrastructure.output.tasks.celery_app:celery_app", "worker", "--queues=calendar", "--concurrency=1", "--loglevel=INFO"]
+    restart: unless-stopped
+    environment:
+      PYTHONPATH: /app/src
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      GOOGLE_CALENDAR_TOKEN_URL: ${GOOGLE_CALENDAR_TOKEN_URL:-https://oauth2.googleapis.com/token}
+      GOOGLE_CALENDAR_API_URL: ${GOOGLE_CALENDAR_API_URL:-https://www.googleapis.com/calendar/v3/calendars}
+      GOOGLE_CALENDAR_ID: ${GOOGLE_CALENDAR_ID:-}
+      GOOGLE_CALENDAR_CLIENT_ID: ${GOOGLE_CALENDAR_CLIENT_ID:-}
+      GOOGLE_CALENDAR_CLIENT_SECRET: ${GOOGLE_CALENDAR_CLIENT_SECRET:-}
+      GOOGLE_CALENDAR_REFRESH_TOKEN: ${GOOGLE_CALENDAR_REFRESH_TOKEN:-}
+      VISIT_APP_BASE_URL: ${VISIT_APP_BASE_URL:-}
+    depends_on:
+      postgres:
+        condition: service_started
+      redis:
+        condition: service_healthy
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    restart: unless-stopped
+    volumes:
+      - celery-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  celery-redis-data:

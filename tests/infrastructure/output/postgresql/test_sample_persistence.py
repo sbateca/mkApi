@@ -226,11 +226,19 @@ async def test_available_samples_excludes_any_report_using_correlated_query():
 
 
 @pytest.mark.parametrize(
-    "cancelled, matching_client", [(True, True), (False, False), (False, True)]
+    "cancelled, matching_client, expired",
+    [
+        (True, True, False),
+        (False, False, False),
+        (False, True, False),
+        (False, True, True),
+    ],
 )
 async def test_sample_can_only_be_registered_for_an_active_visit_of_its_client(
-    cancelled, matching_client
+    cancelled, matching_client, expired
 ):
+    from datetime import UTC, datetime, timedelta
+
     from domain.exception.domain_exception import DomainError
     from infrastructure.output.postgresql.entity.visit_entity import VisitEntity
     from infrastructure.output.postgresql.repository.sample_repository import (
@@ -244,11 +252,12 @@ async def test_sample_can_only_be_registered_for_an_active_visit_of_its_client(
         id=entity.visit_id,
         client_id=CLIENT_ID if matching_client else SAMPLE_ID,
         cancelled=cancelled,
+        ends_at=datetime.now(UTC) + timedelta(days=-1 if expired else 1),
     )
     repository = SamplePostgreSQLRepository(session)
     repository.get_sample_by_id = AsyncMock(return_value=entity)
 
-    if cancelled or not matching_client:
+    if cancelled or not matching_client or expired:
         with pytest.raises(DomainError):
             await repository.save_sample(entity)
         session.commit.assert_not_awaited()

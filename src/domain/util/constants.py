@@ -1,3 +1,4 @@
+from datetime import timedelta
 from enum import Enum, StrEnum
 
 DOMAIN_ERROR_MESSAGE = "A domain error occurred"
@@ -71,6 +72,23 @@ REPORT_INVALID_STATUS_ERROR_MESSAGE = "Expected Approved"
 REPORT_NOT_APPROVED_ERROR_MESSAGE = "Only approved reports can be downloaded"
 REPORT_NOT_DRAFT_ERROR_MESSAGE = "Only draft reports can be edited, deleted or approved"
 
+CLIENT_HAS_VISITS_MESSAGE = "The client is associated with collection visits."
+USER_HAS_VISITS_MESSAGE = "The user is assigned to collection visits."
+VISIT_SAMPLE_CLIENT_MISMATCH_MESSAGE = (
+    "The sample and visit must belong to the same client."
+)
+VISIT_SAMPLE_EXPIRED_MESSAGE = "Samples cannot be registered after the visit ends."
+VISIT_SAMPLE_CANCELLED_MESSAGE = "Samples cannot be registered for a cancelled visit."
+VISIT_CLIENT_CHANGE_MESSAGE = "The client cannot be changed once a visit has samples."
+VISIT_NOT_FOUND_MESSAGE = "The visit was not found."
+VISIT_CANCELLED_MESSAGE = "A cancelled visit cannot be rescheduled."
+VISIT_COLLECTOR_NOT_FOUND_MESSAGE = "The collector must be a staff user."
+VISIT_INVALID_INTERVAL_MESSAGE = (
+    "Visit dates must include a time zone and the end must be after the start."
+)
+
+CALENDAR_SYNC_RETRY_DELAY = timedelta(minutes=1)
+
 
 class ActionDecisionCode(Enum):
     FORBIDDEN = "forbidden"
@@ -97,21 +115,6 @@ class ReportStatus(Enum):
     @classmethod
     def normalize(cls, status: "ReportStatus | str") -> str:
         return status.value if isinstance(status, cls) else status.strip().lower()
-
-
-CLIENT_HAS_VISITS_MESSAGE = "The client is associated with collection visits."
-USER_HAS_VISITS_MESSAGE = "The user is assigned to collection visits."
-VISIT_SAMPLE_CLIENT_MISMATCH_MESSAGE = (
-    "The sample and visit must belong to the same client."
-)
-VISIT_SAMPLE_CANCELLED_MESSAGE = "Samples cannot be registered for a cancelled visit."
-VISIT_CLIENT_CHANGE_MESSAGE = "The client cannot be changed once a visit has samples."
-VISIT_NOT_FOUND_MESSAGE = "The visit was not found."
-VISIT_CANCELLED_MESSAGE = "A cancelled visit cannot be rescheduled."
-VISIT_COLLECTOR_NOT_FOUND_MESSAGE = "The collector must be a staff user."
-VISIT_INVALID_INTERVAL_MESSAGE = (
-    "Visit dates must include a time zone and the end must be after the start."
-)
 
 
 class ResourceType(Enum):

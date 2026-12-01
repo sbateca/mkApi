@@ -81,6 +81,7 @@ from domain.spi.test_persistence_port import TestPersistencePort
 from domain.spi.test_type_persistence_port import TestTypePersistencePort
 from domain.spi.token_port import TokenPort
 from domain.spi.user_persistence_port import UserPersistencePort
+from domain.spi.visit_ports import VisitPersistencePort
 from domain.usecase.analysis_method_use_case import AnalysisMethodUseCase
 from domain.usecase.analyte_use_case import AnalyteUseCase
 from domain.usecase.authentication_use_case import AuthenticationUseCase
@@ -142,6 +143,9 @@ from infrastructure.output.postgresql.adapter.test_type_persistence_adapter impo
 from infrastructure.output.postgresql.adapter.user_persistence_adapter import (
     UserPersistenceAdapter,
 )
+from infrastructure.output.postgresql.adapter.visit_persistence_adapter import (
+    VisitPersistenceAdapter,
+)
 from infrastructure.output.postgresql.database.session import get_db_session
 from infrastructure.output.postgresql.mapper.analysis_method_entity_mapper import (
     AnalysisMethodEntityMapper,
@@ -172,6 +176,9 @@ from infrastructure.output.postgresql.mapper.test_type_entity_mapper import (
     TestTypeEntityMapper,
 )
 from infrastructure.output.postgresql.mapper.user_entity_mapper import UserEntityMapper
+from infrastructure.output.postgresql.mapper.visit_entity_mapper import (
+    VisitEntityMapper,
+)
 from infrastructure.output.postgresql.repository.analysis_method_repository import (
     AnalysisMethodPostgreSQLRepository,
 )
@@ -930,10 +937,29 @@ def get_report_handler(
     return ReportHandler(mapper, service)
 
 
-def get_visit_usecase(
+def get_visit_entity_mapper() -> VisitEntityMapper:
+    return VisitEntityMapper()
+
+
+def get_visit_repository(
     session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> VisitRepository:
+    return VisitRepository(session)
+
+
+def get_visit_persistence_adapter(
+    repository: Annotated[VisitRepository, Depends(get_visit_repository)],
+    entity_mapper: Annotated[VisitEntityMapper, Depends(get_visit_entity_mapper)],
+) -> VisitPersistencePort:
+    return VisitPersistenceAdapter(repository, entity_mapper)
+
+
+def get_visit_usecase(
+    persistence: Annotated[
+        VisitPersistencePort, Depends(get_visit_persistence_adapter)
+    ],
 ) -> VisitServicePort:
-    return VisitUseCase(VisitRepository(session))
+    return VisitUseCase(persistence)
 
 
 def get_visit_handler(
