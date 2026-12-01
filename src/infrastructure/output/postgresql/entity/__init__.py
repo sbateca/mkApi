@@ -2,6 +2,9 @@ from infrastructure.output.postgresql.entity.analysis_method_entity import (
     AnalysisMethodEntity,
 )
 from infrastructure.output.postgresql.entity.analyte_entity import AnalyteEntity
+from infrastructure.output.postgresql.entity.background_job_entity import (
+    BackgroundJobEntity,
+)
 from infrastructure.output.postgresql.entity.client_entity import ClientEntity
 from infrastructure.output.postgresql.entity.criteria_entity import CriteriaEntity
 from infrastructure.output.postgresql.entity.refresh_token_entity import (
@@ -23,6 +26,7 @@ from infrastructure.output.postgresql.entity.visit_entity import VisitEntity
 __all__ = [
     "AnalysisMethodEntity",
     "AnalyteEntity",
+    "BackgroundJobEntity",
     "ClientEntity",
     "CriteriaEntity",
     "RoleEntity",

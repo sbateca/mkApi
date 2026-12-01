@@ -7,7 +7,6 @@ from sqlalchemy import (
     ForeignKey,
     String,
     UniqueConstraint,
-    func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -28,6 +27,3 @@ class VisitEntity(Base):
     starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     cancelled: Mapped[bool] = mapped_column(default=False, server_default="false")
-    calendar_sync_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), default=func.now(), index=True
-    )
